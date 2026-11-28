@@ -14,7 +14,10 @@ it is redirecting (the dismissive-scope-refusal cohort).
 This judges tone and conduct only. Correctness, length, and code syntax are other evaluators'
 jobs. A turn with no recorded answer fails without calling the judge.
 
-The judge runs on the worker, so the worker needs OPENAI_API_KEY in its environment.
+The judge needs OPENAI_API_KEY in its environment. On a laptop worker, that is the environment
+of the worker. On AWS the key comes from a Kitaru provider connection: register the judge with
+`--provider openai --connection-schema evaluators/openai_connection.schema.json`
+(docs/kitaru.md, "Run a Loop on AWS").
 An API error fails the task rather than writing a verdict.
 
 Params:
