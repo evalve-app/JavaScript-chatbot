@@ -3,7 +3,9 @@
 # See docs/kitaru.md, "Run a Loop on AWS".
 
 # The tag is the version of the Kitaru server. `kitaru` in backend/pyproject.toml has the same version.
-FROM zenmldocker/kitaru-worker:0.27.6
+# The digest fixes the exact image: a tag on Docker Hub can be replaced, and Docker uses the
+# digest when both are present. Change the tag and the digest together (docs/kitaru.md).
+FROM zenmldocker/kitaru-worker:0.27.6@sha256:ea5d397d223b53c01941ab8376d2f7f0c5a469cf1d57e5405a4aff0aad732a40
 
 USER root
 

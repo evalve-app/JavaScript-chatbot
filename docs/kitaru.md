@@ -136,7 +136,7 @@ evalve build --agent studybot --command "/app/.venv/bin/python -m app.kitaru_ent
 - The image holds only `backend/`, in `/app`. The environment is `/app/.venv`, on Python 3.13.
 - The command has no `uv`, so nothing can sync when a Replay starts.
 - `evalve build` builds the commit, so `backend/.env` is not in the image. The `.dockerignore` at the root keeps it out of a plain `docker build .` on a laptop too. The model key and `DATABASE_URL` are Kitaru secrets on the agent version. If Kitaru does not have a secret of that name, `evalve build` makes it, from the environment variable of the same name or from a hidden prompt.
-- The `kitaru` version in `backend/pyproject.toml` and the tag of the base image in the `Dockerfile` must be the version of the Kitaru server. Change both together, then run `uv lock`.
+- The `kitaru` version in `backend/pyproject.toml` and the tag of the base image in the `Dockerfile` must be the version of the Kitaru server. The `Dockerfile` also pins the base image by digest, so that a replaced tag cannot change the image. For a new Kitaru version, change the version, the tag and the digest together, then run `uv lock`. The digest is the first `Digest:` line of `docker buildx imagetools inspect zenmldocker/kitaru-worker:<version>`.
 
 To build and check the image with no push and no new agent version, add `--no-push`. That needs only `KITARU_API_URL`.
 
