@@ -1,0 +1,6 @@
+# Keep secrets and laptop files out of the image when someone runs `docker build .`
+# in a working directory. `evalve build` builds a commit, so it does not see them.
+**/.env
+**/.env.*
+!**/.env.example
+**/.venv
