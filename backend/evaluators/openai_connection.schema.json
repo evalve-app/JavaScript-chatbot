@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpenAI connection",
+  "description": "The values that Kitaru puts in the environment of a judge from a provider connection of type openai.",
+  "type": "object",
+  "properties": {
+    "OPENAI_API_KEY": {
+      "type": "string",
+      "writeOnly": true
+    }
+  },
+  "required": ["OPENAI_API_KEY"]
+}

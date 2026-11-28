@@ -105,6 +105,8 @@ Treat a registered version as frozen. To change it, commit again and register an
 
 ### Run it
 
+This part is for an experiment that is not a Loop. A Loop refuses the policy below: see [Run a Loop on AWS](#run-a-loop-on-aws).
+
 Use the same evaluators for both sides (`--evaluate-baselines`) and change one thing per experiment. For lesson search, a `history` policy with `on_miss: fail` keeps lesson results out of the comparison:
 
 ```json
@@ -116,6 +118,51 @@ One worker serves every version, because each task runs in its own version's fol
 ### Adopt the change
 
 Merge the branch into main, register a new version for the main folder, put its id in `backend/.env` as `KITARU_AGENT_VERSION_ID`, and restart the backend. The live app's sessions are then labelled with the code that actually produced them. Remove old worktrees with `git worktree remove` once no experiment needs them.
+
+## Run a Loop on AWS
+
+A Loop of Evalve runs its Replays on AWS, in a container of an agent image. The laptop worker and the worktrees above are not used for a Loop. `evalve build` (from the `evalve-deploy` repo) builds the agent image from one commit with the `Dockerfile` at the root of this repo, checks it, pushes it, and registers one new agent version for it.
+
+### Build and register an agent version
+
+Commit your change first, because `evalve build` builds the current commit. Then run this from the root of the repo:
+
+```bash
+export KITARU_API_URL=https://YOUR-KITARU-SERVER
+export KITARU_API_KEY=<your Kitaru API key>
+evalve build --agent studybot --command "/app/.venv/bin/python -m app.kitaru_entry" --timeout-seconds 300 --tool search_lessons --tool get_code_example --tool get_mock_progress --secret OPENAI_API_KEY --secret DATABASE_URL --env OPENAI_MODEL=gpt-4o-mini
+```
+
+- The image holds only `backend/`, in `/app`. The environment is `/app/.venv`, on Python 3.13.
+- The command has no `uv`, so nothing can sync when a Replay starts.
+- `evalve build` builds the commit, so `backend/.env` is not in the image. The model key and `DATABASE_URL` are Kitaru secrets on the agent version. If Kitaru does not have a secret of that name, `evalve build` makes it, from the environment variable of the same name or from a hidden prompt.
+- The `kitaru` version in `backend/pyproject.toml` and the tag of the base image in the `Dockerfile` must be the version of the Kitaru server. Change both together, then run `uv lock`.
+
+To build and check the image with no push and no new agent version, add `--no-push`. That needs only `KITARU_API_URL`.
+
+### The tool policy of a Loop
+
+```json
+{"default": {"type": "history", "scope": "baseline", "on_miss": "error_result"}}
+```
+
+A Loop refuses the type `passthrough`, the scopes `cohort_version` and `agent`, and the type `llm`. With `baseline`, a tool call with new inputs is a miss, and the agent then sees an error result for that call. The evaluators still score that session.
+
+### Register the two judges
+
+The two judges call OpenAI. On AWS, the key comes from a Kitaru provider connection of type `openai`. Kitaru puts the key in the environment of a judge only when the judge has a connection schema, so register each judge with the provider and the schema:
+
+```bash
+cd backend
+kitaru evaluator register studybot-professional-response \
+  --script evaluators/professional_response.py --entrypoint evaluate \
+  --provider openai --connection-schema evaluators/openai_connection.schema.json
+kitaru evaluator register studybot-pedac-grounding \
+  --script evaluators/pedac_grounding_judge_v3.py --entrypoint judge \
+  --provider openai --connection-schema evaluators/openai_connection.schema.json
+```
+
+`kitaru evaluator version register` has no flags for the provider and the schema. With the CLI, a judge that was registered without them needs a new evaluator, with a new name.
 
 ## Not verified yet
 

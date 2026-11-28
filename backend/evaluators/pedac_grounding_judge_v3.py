@@ -1,3 +1,6 @@
+# /// script
+# dependencies = ["openai==3.49.0"]
+# ///
 # Kitaru evaluator v3: on a PEDAC-rule question, did StudyBot call search_lessons,
 # or did an earlier answer in the same conversation already cover the question?
 #
@@ -29,7 +32,10 @@
 #   not_applicable  not a PEDAC-rule question (passed unset)
 #   unresolved      evidence missing or judge answer unusable (passed unset)
 #
-# Needs OPENAI_API_KEY in the environment of the worker that runs it.
+# Needs OPENAI_API_KEY in its environment. On a laptop worker, that is the environment of
+# the worker. On AWS the key comes from a Kitaru provider connection: register the judge with
+# `--provider openai --connection-schema evaluators/openai_connection.schema.json`
+# (docs/kitaru.md, "Run a Loop on AWS").
 from openai import OpenAI
 from pydantic import BaseModel, ValidationError
 
