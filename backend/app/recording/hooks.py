@@ -18,6 +18,7 @@ from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse
 
 from app.recording.context import trace_parent
+from app.recording.pricing import chat_cost
 from app.recording.recorder import TurnRecorder, utcnow
 from app.recording.replay import ReplayPlan
 
@@ -173,6 +174,7 @@ class RecordingHooks(AbstractCapability[Any]):
             model=response.model_name,
             model_provider=response.provider_name,
             tokens=usage,
+            cost=chat_cost(response),
         )
         return response
 

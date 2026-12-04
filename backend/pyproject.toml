@@ -3,7 +3,9 @@ name = "studybot-backend"
 version = "0.1.0"
 requires-python = ">=3.12,<3.14"
 dependencies = [
+    "evalve-mcp",
     "fastapi==0.162.4",
+    "genai-prices>=0.2.2",
     "itsdangerous==2.2.0",
     "kitaru[cli]==0.27.6",
     "pgvector==0.5.1",
@@ -27,3 +29,6 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.uv.sources]
+evalve-mcp = { git = "https://github.com/evalve-app/evalve-backend", subdirectory = "evalve-mcp", rev = "v0.6.0" }

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.models import DocumentChunk
 from app.recording.context import trace_step
+from app.recording.pricing import embedding_cost
 
 
 class LessonResult(BaseModel):
@@ -55,7 +56,11 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
         # The vectors themselves are long and unreadable; record their count and size.
         step.outputs = {"embeddings": len(vectors), "dimensions": len(vectors[0]) if vectors else 0}
         input_tokens = response.usage.prompt_tokens if response.usage else None
-        step.fields.update(model=response.model, tokens=TokenUsage(input_tokens=input_tokens, output_tokens=0))
+        step.fields.update(
+            model=response.model,
+            tokens=TokenUsage(input_tokens=input_tokens, output_tokens=0),
+            cost=embedding_cost(response.model, input_tokens),
+        )
         step.attributes.update(
             {
                 "gen_ai.response.model": response.model,
