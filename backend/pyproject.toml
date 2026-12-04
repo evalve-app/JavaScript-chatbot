@@ -3,7 +3,6 @@ name = "studybot-backend"
 version = "0.1.0"
 requires-python = ">=3.12,<3.14"
 dependencies = [
-    "evalve-mcp",
     "fastapi==0.162.4",
     "genai-prices>=0.2.2",
     "itsdangerous==2.2.0",
@@ -20,6 +19,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "anyio>=4.16.0",
+    "evalve-mcp",
     "httpx==0.28.1",
     "markdown-it-py==4.3.0",
     "pytest==9.2.0",

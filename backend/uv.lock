@@ -1128,7 +1128,6 @@ name = "studybot-backend"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "evalve-mcp" },
     { name = "fastapi" },
     { name = "genai-prices" },
     { name = "itsdangerous" },
@@ -1145,6 +1144,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "anyio" },
+    { name = "evalve-mcp" },
     { name = "httpx" },
     { name = "markdown-it-py" },
     { name = "pytest" },
@@ -1154,7 +1154,6 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "evalve-mcp", git = "https://github.com/evalve-app/evalve-backend?subdirectory=evalve-mcp&rev=v0.6.0" },
     { name = "fastapi", specifier = "==0.162.4" },
     { name = "genai-prices", specifier = ">=0.2.2" },
     { name = "itsdangerous", specifier = "==2.2.0" },
@@ -1171,6 +1170,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "anyio", specifier = ">=4.16.0" },
+    { name = "evalve-mcp", git = "https://github.com/evalve-app/evalve-backend?subdirectory=evalve-mcp&rev=v0.6.0" },
     { name = "httpx", specifier = "==0.28.1" },
     { name = "markdown-it-py", specifier = "==4.3.0" },
     { name = "pytest", specifier = "==9.2.0" },
