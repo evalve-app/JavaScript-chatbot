@@ -18,6 +18,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "anyio>=4.16.0",
+    "evalve-mcp",
     "httpx==0.28.1",
     "markdown-it-py==4.3.0",
     "pytest==9.2.0",
@@ -27,3 +28,6 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.uv.sources]
+evalve-mcp = { git = "https://github.com/evalve-app/evalve-backend", subdirectory = "evalve-mcp", rev = "v0.6.0" }

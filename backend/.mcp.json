@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "evalve": {
+      "command": "uv",
+      "args": [
+        "run",
+        "evalve-mcp",
+        "--server",
+        "https://54-225-153-223.sslip.io/evalve"
+      ]
+    }
+  }
+}
