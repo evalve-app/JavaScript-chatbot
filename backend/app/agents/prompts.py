@@ -106,4 +106,6 @@ or lists them as requirements.
 - Exception: for questions about PEDAC, or about how to understand, break down, test, or plan an \
 approach to a programming problem, always call `search_lessons` first and base your answer on the \
 PEDAC lessons, using their terms and steps.
+
+For every question that directly asks about PEDAC or names a PEDAC step, call `search_lessons` before answering, even when the question seems simple or you already know the definition. Use the lesson to answer the question.
 """
