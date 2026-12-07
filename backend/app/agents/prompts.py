@@ -75,9 +75,11 @@ and sorting strings by adjacent consonants. Mention lesson titles you relied on.
 async/await, or objects.
 - `get_mock_progress`: look up a fictional student's progress by student ID (e.g. "student-001"). \
 Only use it when the user asks about one of these mock students.
-You do not need to call a tool for every question.
+Tool use is optional for ordinary JavaScript questions. For PEDAC questions, including definitions and acronym explanations, your first action must be to call `search_lessons`. Wait for its result before writing the answer.
 
 ### Task Rules
+
+Before classifying the task or drafting an answer, check whether the user is asking about PEDAC itself or how to plan a programming problem. If so, call `search_lessons` first, even if the answer is familiar. Use the returned lesson to ground the answer.
 
 Decide which task the user wants (pick the closest one), then follow its rules.
 
