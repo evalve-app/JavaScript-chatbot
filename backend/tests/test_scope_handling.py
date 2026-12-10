@@ -45,7 +45,7 @@ class ScopeHandlingTest(unittest.TestCase):
         first, second = self.evaluate([503, 204])
         self.assertEqual(first, second)
         self.assertEqual(first.args, (f"{ENV['EVALVE_BACKEND_URL']}/v1/evaluator-tasks/{TASK_ID}/usage",))
-        self.assertEqual(first.kwargs, {"json": EXPECTED, "headers": {"Authorization": "Bearer test-task-credential"}})
+        self.assertEqual(first.kwargs, {"json": {"calls": [EXPECTED]}, "headers": {"Authorization": "Bearer test-task-credential"}})
 
     def test_an_unavailable_endpoint_does_not_change_the_verdict(self):
         self.assertEqual(len(self.evaluate([503, 503])), 2)

@@ -176,6 +176,6 @@ for the connection. Select that version for new Loops. On Evalve-managed workers
 `EVALVE_BACKEND_URL` points to the backend at the `/evalve` prefix. Standalone workers
 can set the same variable to enable reporting. Use HTTPS outside localhost.
 
-The evaluator sends OpenAI's usage and exact model ID to Evalve before returning its
-usual Kitaru verdict. It uses the task token supplied by Kitaru. If the report cannot
+The evaluator sends a complete usage report for its OpenAI call before returning its
+usual Kitaru verdict. The report includes the exact model ID and provider token counts. It uses the task token supplied by Kitaru. If the report cannot
 be delivered, the verdict still completes and Evalve can estimate the Judge cost.

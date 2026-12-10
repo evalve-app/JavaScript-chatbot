@@ -126,7 +126,7 @@ def judge_input(question: str, history: list[tuple[str, str]], answer: str) -> s
 
 
 def report_usage(completion: ChatCompletion) -> None:
-    """Report one completed provider call without making the verdict depend on metering."""
+    """Report the task's single provider call before returning its verdict."""
     backend_url = os.getenv("EVALVE_BACKEND_URL")
     token = os.getenv("KITARU_API_TOKEN")
     task_id = get_task_id()
@@ -145,14 +145,14 @@ def report_usage(completion: ChatCompletion) -> None:
         logger.warning("Judge usage could not be sent because the reporting address or task ID is invalid.")
         return
     details = usage.prompt_tokens_details
-    body = {
+    body = {"calls": [{
         "call_id": completion.id,
         "provider": "openai",
         "model": completion.model,
         "input_tokens": usage.prompt_tokens,
         "cached_input_tokens": (details.cached_tokens or 0) if details else 0,
         "output_tokens": usage.completion_tokens,
-    }
+    }]}
     url = f"{backend_url.rstrip('/')}/v1/evaluator-tasks/{task_id}/usage"
     with httpx.Client(timeout=3, trust_env=False, follow_redirects=False) as client:
         for _ in range(2):
