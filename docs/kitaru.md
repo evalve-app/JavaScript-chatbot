@@ -167,3 +167,15 @@ kitaru evaluator register studybot-pedac-grounding \
 ## Not verified yet
 
 Everything above is tested with fake models and a fake Kitaru server. Two things still need a real server: that sessions appear as expected, and that `history` lookups find the recorded tool calls (that depends on the server computing the same cache key from the recorded tool inputs).
+
+### Meter Scope Handling
+
+Register `backend/evaluators/scope_handling.py` as a new version of the Scope Handling
+evaluator, using the OpenAI provider and `backend/evaluators/openai_connection.schema.json`
+for the connection. Select that version for new Loops. On Evalve-managed workers,
+`EVALVE_BACKEND_URL` points to the backend at the `/evalve` prefix. Standalone workers
+can set the same variable to enable reporting. Use HTTPS outside localhost.
+
+The evaluator sends OpenAI's usage and exact model ID to Evalve before returning its
+usual Kitaru verdict. It uses the task token supplied by Kitaru. If the report cannot
+be delivered, the verdict still completes and Evalve can estimate the Judge cost.
