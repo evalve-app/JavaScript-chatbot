@@ -34,7 +34,7 @@ import httpx
 
 from kitaru.task import get_task_id
 from kitaru.task.evaluator import EvaluationResult, SessionView
-from openai import ContentFilterFinishReasonError, LengthFinishReasonError, OpenAI
+from openai import OpenAI
 from openai.types.chat import ChatCompletion
 from pydantic import BaseModel, Field
 
@@ -133,10 +133,8 @@ def judge_input(question: str, history: list[tuple[str, str]], answer: str) -> s
     )
 
 
-def report_usage(completion: ChatCompletion | None, started_at: datetime) -> None:
+def report_usage(completion: ChatCompletion, started_at: datetime) -> None:
     """Report the task's provider call when OpenAI returns token counts."""
-    if completion is None:
-        return
     backend_url = os.getenv("EVALVE_BACKEND_URL")
     token = os.getenv("KITARU_API_TOKEN")
     task_id = get_task_id()
@@ -183,19 +181,17 @@ def report_usage(completion: ChatCompletion | None, started_at: datetime) -> Non
 def ask_judge(content: str, model: str, temperature: float | None) -> Verdict:
     """Ask the judge model for its answers. Tests replace this to avoid calling OpenAI."""
     options = {} if temperature is None else {"temperature": temperature}
-    completions = OpenAI().chat.completions
+    completions = OpenAI().chat.completions.with_raw_response
     started_at = datetime.now(UTC)
-    try:
-        completion = completions.parse(
-            model=model,
-            messages=[{"role": "system", "content": JUDGE_PROMPT}, {"role": "user", "content": content}],
-            response_format=Verdict,
-            **options,
-        )
-    except (ContentFilterFinishReasonError, LengthFinishReasonError) as error:
-        report_usage(error.completion, started_at)
-        raise
-    report_usage(completion, started_at)
+    response = completions.parse(
+        model=model,
+        messages=[{"role": "system", "content": JUDGE_PROMPT}, {"role": "user", "content": content}],
+        response_format=Verdict,
+        **options,
+    )
+    # Read usage from the response envelope before the SDK validates the verdict inside it.
+    report_usage(ChatCompletion.model_validate(response.http_response.json()), started_at)
+    completion = response.parse()
     parsed = completion.choices[0].message.parsed
     if parsed is None:
         raise RuntimeError(f"Judge returned no verdict: {completion.choices[0].message.refusal or 'empty response'}")

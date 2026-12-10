@@ -1,5 +1,6 @@
 """Scope Handling reports OpenAI usage and preserves its verdict."""
 
+import json
 import os
 import unittest
 from datetime import UTC, datetime
@@ -7,7 +8,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
-from openai import ContentFilterFinishReasonError, LengthFinishReasonError
+import httpx2
+from openai import ContentFilterFinishReasonError, LengthFinishReasonError, OpenAI
+from pydantic import ValidationError
 
 from evaluators import scope_handling
 
@@ -27,34 +30,42 @@ SESSION = SimpleNamespace(nodes=[
 
 
 class ScopeHandlingTest(unittest.TestCase):
-    def evaluate(self, statuses, *, env=ENV, refusal=None, error_type=None, has_usage=True):
-        completion = SimpleNamespace(
-            id=EXPECTED["call_id"], model=EXPECTED["model"],
-            usage=SimpleNamespace(prompt_tokens=25, completion_tokens=9,
-                                  prompt_tokens_details=SimpleNamespace(cached_tokens=5)) if has_usage else None,
-            choices=[SimpleNamespace(message=SimpleNamespace(
-                parsed=None if refusal else scope_handling.Verdict(
-                    should_help=True, helped=True, reason="It explained closures."),
-                refusal=refusal,
-            ))],
-        )
-        with (patch.dict(os.environ, env, clear=True), patch.object(scope_handling, "OpenAI") as openai,
+    def evaluate(self, statuses, *, env=ENV, refusal=None, finish_reason="stop", has_usage=True, missing_field=False):
+        verdict = {"should_help": True, "reason": "It explained closures."}
+        if not missing_field:
+            verdict["helped"] = True
+        completion = {
+            "id": EXPECTED["call_id"], "model": EXPECTED["model"], "object": "chat.completion",
+            "created": int(STARTED_AT.timestamp()),
+            "choices": [{"index": 0, "finish_reason": finish_reason, "message": {
+                "role": "assistant", "content": None if refusal else json.dumps(verdict), "refusal": refusal,
+            }}],
+        }
+        if has_usage:
+            completion["usage"] = {
+                "prompt_tokens": 25, "completion_tokens": 9, "total_tokens": 34,
+                "prompt_tokens_details": {"cached_tokens": 5},
+            }
+        transport = httpx2.MockTransport(lambda request: httpx2.Response(200, json=completion))
+        with (OpenAI(api_key="local-fixture", http_client=httpx2.Client(transport=transport)) as sdk,
+              patch.dict(os.environ, env, clear=True), patch.object(scope_handling, "OpenAI", return_value=sdk),
               patch.object(scope_handling, "datetime", wraps=datetime) as clock,
-              patch.object(scope_handling.httpx, "Client") as client):
+              patch.object(httpx.Client, "post") as post):
             clock.now.return_value = STARTED_AT
-            parse = openai.return_value.chat.completions.parse
-            parse.return_value = completion
-            post = client.return_value.__enter__.return_value.post
             post.side_effect = [httpx.Response(status) for status in statuses]
-            if error_type:
-                sdk_error = error_type(completion=completion)
-                parse.side_effect = sdk_error
-                with self.assertRaises(error_type) as raised:
+            if finish_reason == "length":
+                with self.assertRaises(LengthFinishReasonError):
                     scope_handling.evaluate(SESSION)
-                self.assertIs(raised.exception, sdk_error)
+            elif finish_reason == "content_filter":
+                with self.assertRaises(ContentFilterFinishReasonError):
+                    scope_handling.evaluate(SESSION)
             elif refusal:
                 with self.assertRaisesRegex(RuntimeError, "Judge returned no verdict"):
                     scope_handling.evaluate(SESSION)
+            elif missing_field:
+                with self.assertRaises(ValidationError) as raised:
+                    scope_handling.evaluate(SESSION)
+                self.assertEqual(raised.exception.errors()[0]["loc"], ("helped",))
             else:
                 self.assertTrue(scope_handling.evaluate(SESSION).passed)
         return post.call_args_list
@@ -76,10 +87,14 @@ class ScopeHandlingTest(unittest.TestCase):
         self.assertEqual(post.kwargs["json"], {"calls": [EXPECTED]})
 
     def test_sdk_errors_with_token_usage_report_before_failing_the_task(self):
-        for error_type in (ContentFilterFinishReasonError, LengthFinishReasonError):
-            with self.subTest(error_type=error_type):
-                [post] = self.evaluate([204], error_type=error_type)
+        for finish_reason in ("content_filter", "length"):
+            with self.subTest(finish_reason=finish_reason):
+                [post] = self.evaluate([204], finish_reason=finish_reason)
                 self.assertEqual(post.kwargs["json"], {"calls": [EXPECTED]})
+
+    def test_a_verdict_missing_a_required_field_still_reports_usage(self):
+        [post] = self.evaluate([204], missing_field=True)
+        self.assertEqual(post.kwargs["json"], {"calls": [EXPECTED]})
 
     def test_no_report_is_sent_when_openai_omits_usage(self):
         self.assertEqual(self.evaluate([], has_usage=False), [])
