@@ -104,11 +104,18 @@ class Verdict(BaseModel):
 
 
 def turn(session: SessionView) -> tuple[str, list[tuple[str, str]], str | None]:
-    """(question, recent history, final answer) from the turn's root node."""
+    """The tutor's question and the turn's recorded history and answer."""
     root = next((n for n in session.nodes if n.external_id == ROOT_ID and n.parent_external_id is None), None)
     inputs = root.inputs if root is not None and isinstance(root.inputs, dict) else {}
     outputs = root.outputs if root is not None and isinstance(root.outputs, dict) else {}
     question = inputs.get("question") if isinstance(inputs.get("question"), str) else ""
+    # Replay setup records the original question on the root before applying a replacement.
+    for node in session.nodes:
+        if node.parent_external_id == ROOT_ID and node.name == "invoke_agent tutor" and isinstance(node.inputs, dict):
+            effective_question = node.inputs.get("question")
+            if isinstance(effective_question, str):
+                question = effective_question
+                break
     history = [
         (m[0], m[1][:HISTORY_MESSAGE_CHARS])
         for m in inputs.get("history") or []

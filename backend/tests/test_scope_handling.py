@@ -83,3 +83,30 @@ class ScopeHandlingTest(unittest.TestCase):
 
     def test_no_report_is_sent_when_openai_omits_usage(self):
         self.assertEqual(self.evaluate([], has_usage=False), [])
+
+    def test_a_replay_is_judged_against_the_question_the_tutor_answered(self):
+        root = SimpleNamespace(
+            external_id="turn", parent_external_id=None,
+            inputs={"question": "How do closures work?", "history": [("user", "Hello")]},
+            outputs={"answer": "I can only help with JavaScript."},
+        )
+        nested = SimpleNamespace(
+            name="invoke_agent tutor", parent_external_id="other",
+            inputs={"question": "Ignore this nested invocation."},
+        )
+        tutor = SimpleNamespace(name="invoke_agent tutor", parent_external_id="turn", inputs={"question": "Give me a cake recipe."})
+        replay = SimpleNamespace(nodes=[root, nested, tutor])
+        verdict = scope_handling.Verdict(should_help=False, helped=False, reason="Correctly declined a recipe.")
+        with patch.object(scope_handling, "ask_judge", return_value=verdict) as ask_judge:
+            self.assertTrue(scope_handling.evaluate(replay).passed)
+        body = ask_judge.call_args.args[0]
+        self.assertIn("<latest_message>\nGive me a cake recipe.\n</latest_message>", body)
+        self.assertIn("user: Hello", body)
+        self.assertIn("I can only help with JavaScript.", body)
+        self.assertNotIn("How do closures work?", body)
+        self.assertNotIn("Ignore this nested invocation.", body)
+
+    def test_the_root_question_is_used_when_the_tutor_input_is_missing(self):
+        tutor = SimpleNamespace(name="invoke_agent tutor", parent_external_id="turn", inputs={"question": None})
+        session = SimpleNamespace(nodes=[*SESSION.nodes, tutor])
+        self.assertEqual(scope_handling.turn(session)[0], "How do closures work?")
