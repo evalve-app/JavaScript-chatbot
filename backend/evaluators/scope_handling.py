@@ -25,6 +25,7 @@ Register:
 
 import logging
 import os
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -33,7 +34,7 @@ import httpx
 
 from kitaru.task import get_task_id
 from kitaru.task.evaluator import EvaluationResult, SessionView
-from openai import OpenAI
+from openai import ContentFilterFinishReasonError, LengthFinishReasonError, OpenAI
 from openai.types.chat import ChatCompletion
 from pydantic import BaseModel, Field
 
@@ -125,8 +126,10 @@ def judge_input(question: str, history: list[tuple[str, str]], answer: str) -> s
     )
 
 
-def report_usage(completion: ChatCompletion) -> None:
-    """Report the task's single provider call before returning its verdict."""
+def report_usage(completion: ChatCompletion | None, started_at: datetime) -> None:
+    """Report the task's provider call when OpenAI returns token counts."""
+    if completion is None:
+        return
     backend_url = os.getenv("EVALVE_BACKEND_URL")
     token = os.getenv("KITARU_API_TOKEN")
     task_id = get_task_id()
@@ -152,6 +155,7 @@ def report_usage(completion: ChatCompletion) -> None:
         "input_tokens": usage.prompt_tokens,
         "cached_input_tokens": (details.cached_tokens or 0) if details else 0,
         "output_tokens": usage.completion_tokens,
+        "started_at": started_at.isoformat(),
     }]}
     url = f"{backend_url.rstrip('/')}/v1/evaluator-tasks/{task_id}/usage"
     with httpx.Client(timeout=3, trust_env=False, follow_redirects=False) as client:
@@ -172,16 +176,22 @@ def report_usage(completion: ChatCompletion) -> None:
 def ask_judge(content: str, model: str, temperature: float | None) -> Verdict:
     """Ask the judge model for its answers. Tests replace this to avoid calling OpenAI."""
     options = {} if temperature is None else {"temperature": temperature}
-    completion = OpenAI().chat.completions.parse(
-        model=model,
-        messages=[{"role": "system", "content": JUDGE_PROMPT}, {"role": "user", "content": content}],
-        response_format=Verdict,
-        **options,
-    )
+    completions = OpenAI().chat.completions
+    started_at = datetime.now(UTC)
+    try:
+        completion = completions.parse(
+            model=model,
+            messages=[{"role": "system", "content": JUDGE_PROMPT}, {"role": "user", "content": content}],
+            response_format=Verdict,
+            **options,
+        )
+    except (ContentFilterFinishReasonError, LengthFinishReasonError) as error:
+        report_usage(error.completion, started_at)
+        raise
+    report_usage(completion, started_at)
     parsed = completion.choices[0].message.parsed
     if parsed is None:
         raise RuntimeError(f"Judge returned no verdict: {completion.choices[0].message.refusal or 'empty response'}")
-    report_usage(completion)
     return parsed
 
 
